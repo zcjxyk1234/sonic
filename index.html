@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sonic</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% 0%, #202634 0%, #0e1116 70%);
+    color: #e8eaed; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 420px; text-align: center;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 22px; padding: 36px 26px 30px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  .logo { font-size: 40px; line-height: 1; margin-bottom: 18px; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0 0 8px; letter-spacing: 0.3px; }
+  .status { font-size: 13px; color: #8b93a1; min-height: 20px; margin-bottom: 20px; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0071e3; margin-right: 6px; vertical-align: middle; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .btn {
+    display: block; width: 100%; padding: 14px; border: 0; border-radius: 12px;
+    font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px;
+    background: #0071e3; color: #fff; transition: transform .12s ease, opacity .12s ease;
+  }
+  .btn:active { transform: scale(0.97); opacity: 0.85; }
+  .btn.ghost { background: rgba(255,255,255,0.08); color: #e8eaed; }
+  .hidden { display: none; }
+  .url { font-size: 12px; color: #6b7280; word-break: break-all; margin: 14px 0 6px; line-height: 1.6; }
+  .note { font-size: 11px; color: #5f6673; margin-top: 18px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">⌘</div>
+  <h1>Sonic 命令面板</h1>
+  <div class="status" id="status"><span class="dot"></span>正在查找当前地址…</div>
+
+  <div class="url hidden" id="urlBox"></div>
+
+  <button class="btn hidden" id="goBtn">进入面板</button>
+  <button class="btn ghost hidden" id="retryBtn">重新查找</button>
+
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+(function () {
+  var statusEl = document.getElementById('status');
+  var urlBox = document.getElementById('urlBox');
+  var goBtn = document.getElementById('goBtn');
+  var retryBtn = document.getElementById('retryBtn');
+  var noteEl = document.getElementById('note');
+  var currentUrl = '';
+
+  function setStatus(text) {
+    statusEl.innerHTML = text ? '<span class="dot"></span>' + text : '';
+  }
+
+  function showError(msg) {
+    setStatus(msg);
+    statusEl.style.color = '#ff6b6b';
+    retryBtn.classList.remove('hidden');
+  }
+
+  function go() {
+    if (!currentUrl) return;
+    setStatus('正在跳转…');
+    window.location.replace(currentUrl);
+  }
+
+  function parse(text) {
+    return (text || '').trim().split(/\r?\n/)[0].trim();
+  }
+
+  function load() {
+    retryBtn.classList.add('hidden');
+    goBtn.classList.add('hidden');
+    urlBox.classList.add('hidden');
+    statusEl.style.color = '';
+    setStatus('正在查找当前地址…');
+
+    var cacheBust = '?t=' + Date.now();
+    fetch('./tunnel.txt' + cacheBust, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (text) {
+        var url = parse(text);
+        if (!/^https?:\/\//i.test(url)) throw new Error('地址格式不正确');
+
+        currentUrl = url;
+        urlBox.textContent = url;
+        urlBox.classList.remove('hidden');
+        goBtn.classList.remove('hidden');
+        setStatus('已找到地址，准备进入');
+        setTimeout(go, 500);
+      })
+      .catch(function (e) {
+        showError('没找到有效地址');
+        noteEl.innerHTML = '电脑上的面板可能没启动，或隧道地址还没更新。<br>处理办法：在电脑上运行「启动Sonic.bat」，然后回来点下面的按钮。';
+        noteEl.classList.remove('hidden');
+      });
+  }
+
+  goBtn.addEventListener('click', go);
+  retryBtn.addEventListener('click', load);
+
+  load();
+})();
+</script>
+</body>
+</html>
